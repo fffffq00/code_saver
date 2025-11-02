@@ -28,7 +28,6 @@ python code_saver/example.py
 
 运行效果：
 - 脚本会调用 `save_code_snapshot`，并将快照保存到 `your_project/tmp/`（参考当前 `example.py` 中的 `save_dir` 配置）。
-- 控制台会打印出快照所在路径以及快照内的文件列表，便于验证。
 
 若想在代码中直接使用：
 
