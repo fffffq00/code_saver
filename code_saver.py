@@ -160,6 +160,10 @@ def save_code_snapshot(
         if project_dir_path is None:
             project_dir_path = Path.cwd()
         project_dir_path = str(project_dir_path)
+
+        if not Path(project_dir_path).exists():
+            assert False, f"项目路径不存在: {project_dir_path}"
+
         if project_dir_path not in sys.path:
             sys.path.insert(0, project_dir_path)
             logger.debug(f"添加项目路径到sys.path: {project_dir_path}")
