@@ -9,9 +9,6 @@ from typing import Set, Union, Optional
 from importlib.util import find_spec
 import tyro
 from dataclasses import dataclass
-__package__ = "code_saver"
-PACKAGEDIR = Path(__file__).parent
-sys.path.insert(0, str(PACKAGEDIR.parent))
 # fmt: on
 
 # for faster finding of local imports
@@ -172,12 +169,14 @@ def save_code_snapshot(
         # 复制文件
         for filepath in files_to_save:
             try:
-                filepath = filepath.resolve()
-                rel_path = filepath.relative_to(project_dir_path)
-                target = save_dir / rel_path
-                target.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(filepath, target)
-                logger.debug(f"复制文件: {filepath} -> {target}")
+                # 如果file不是symlink，resolve()和absolute()结果相同
+                source_path = filepath.resolve()  # 解析symbolic link后的真实路径
+                abs_path = filepath.absolute()  # 文件的绝对路径
+                rel_path = abs_path.relative_to(project_dir_path)
+                target_path = save_dir / rel_path
+                target_path.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(source_path, target_path)
+                logger.debug(f"复制文件: {filepath} -> {target_path}")
             except Exception as e:
                 logger.error(f"复制文件失败 {filepath}: {str(e)}")
 
