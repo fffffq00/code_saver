@@ -53,9 +53,9 @@ class ImportFinder(ast.NodeVisitor):
                     if alias.name == "*":
                         for sub_file in node_module_path.iterdir():
                             if sub_file.suffix == ".py":  # only import .py files
-                                self.imports.add(f"{node.module}.{sub_file.stem}")
+                                self.imports.add(f"{node_module}.{sub_file.stem}")
                     else:
-                        self.imports.add(f"{node.module}.{alias.name}")
+                        self.imports.add(f"{node_module}.{alias.name}")
             elif node_module_path.with_suffix(".py").is_file():  # from .module import abc
                 self.imports.add(node_module)
             else:  # maybe a single file, from file import class/function
@@ -80,12 +80,12 @@ def find_local_imports(file_path: Path) -> Set[str]:
     return visitor.imports
 
 
-def collect_dependent_files(main_script: Path, project_dir_path: str, ignore_modules: Set = IGNORE_MODULES) -> Set[Path]:
+def collect_dependent_files(main_script: Path, project_dir_path: str, collected_paths: Set[Path] = set()) -> Set[Path]:
     """递归收集所有依赖的本地文件"""
-    files_to_save = {main_script}
+    collected_paths.add(main_script)
     imports = find_local_imports(main_script)
-    logger.debug(f"在 {main_script} 中找到的导入: {imports}, 但是将要忽略模块：{ignore_modules.intersection(imports)}")
-    imports -= ignore_modules  # 忽略一些常见模块
+    logger.debug(f"在 {main_script} 中找到的导入: {imports}, 但是将要忽略模块：{IGNORE_MODULES.intersection(imports)}")
+    imports -= IGNORE_MODULES  # 忽略一些常见模块
     imports.discard(None)  # 移除None值
     for module in imports:
         sys_path_back = sys.path.copy()
@@ -103,18 +103,22 @@ def collect_dependent_files(main_script: Path, project_dir_path: str, ignore_mod
         except Exception as e:  # eg: typing.Tuple
             logger.debug(f"模块未找到 {module}: {str(e)}")
             spec = None
-        finally:
-            ignore_modules.add(module)  # 添加需要忽略的父模块,避免嵌套
 
         if spec and project_dir_path in spec.origin:
-            if spec.submodule_search_locations:  # __init__.py
-                for sub_location in spec.submodule_search_locations:
-                    sys.path.insert(0, sub_location)
-            # 递归收集依赖
-            files_to_save.update(collect_dependent_files(Path(spec.origin), project_dir_path, ignore_modules=ignore_modules))
+            origin_path = Path(spec.origin)
+            if origin_path not in collected_paths:
+                collected_paths.add(origin_path)
+
+                if spec.submodule_search_locations:  # __init__.py
+                    for sub_location in spec.submodule_search_locations:
+                        sys.path.insert(0, sub_location)
+                # 递归收集依赖
+                collected_paths.update(collect_dependent_files(origin_path, project_dir_path, collected_paths=collected_paths))
+            else:
+                logger.debug(f"文件已收集过，跳过: {origin_path}")
         sys.path = sys_path_back
         sys.modules = modules_backup
-    return files_to_save
+    return collected_paths
 
 
 # @threaded
