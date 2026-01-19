@@ -82,6 +82,8 @@ def find_local_imports(file_path: Path) -> Set[str]:
 
 def collect_dependent_files(main_script: Path, project_dir_path: str, collected_paths: Set[Path] = set()) -> Set[Path]:
     """递归收集所有依赖的本地文件"""
+    if main_script.suffix != ".py":
+        return collected_paths
     collected_paths.add(main_script)
     imports = find_local_imports(main_script)
     logger.debug(f"在 {main_script} 中找到的导入: {imports}, 但是将要忽略模块：{IGNORE_MODULES.intersection(imports)}")
@@ -104,7 +106,7 @@ def collect_dependent_files(main_script: Path, project_dir_path: str, collected_
             logger.debug(f"模块未找到 {module}: {str(e)}")
             spec = None
 
-        if spec and project_dir_path in spec.origin:
+        if spec and spec.origin and project_dir_path in spec.origin:
             origin_path = Path(spec.origin)
             if origin_path not in collected_paths:
                 collected_paths.add(origin_path)
